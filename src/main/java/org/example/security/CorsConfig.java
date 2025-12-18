@@ -8,7 +8,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 @Configuration
 public class CorsConfig {
     // Read from env var FRONTEND_URL, fallback to localhost for local dev
-    @Value("${FRONTEND_URL:http://localhost:5173}")
+    @Value("${frontend}")
     private String frontendUrl;
 
     @Bean
