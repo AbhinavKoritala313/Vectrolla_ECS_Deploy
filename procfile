@@ -1,0 +1,1 @@
+web: java -jar target/portal-Prod-1.0-SNAPSHOT.jar
