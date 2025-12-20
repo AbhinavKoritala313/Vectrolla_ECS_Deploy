@@ -51,36 +51,47 @@ resource "aws_iam_role_policy" "ssm_read" {
 ############################
 # ECS TASK DEFINITION
 ############################
-container_definitions = jsonencode([{
-  name  = "vectrolla"
-  image = "575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo:${var.image_tag}"
+resource "aws_ecs_task_definition" "this" {
+  family                   = "vectrolla"
+  requires_compatibilities = ["FARGATE"]
+  network_mode             = "awsvpc"
+  cpu                      = "512"
+  memory                   = "1024"
 
-  portMappings = [{
-    containerPort = 8080
-  }]
+  execution_role_arn = "arn:aws:iam::575030572075:role/ecsTaskExecutionRole"
+  task_role_arn      = aws_iam_role.ecs_task_role.arn
 
-  environment = [{
-    name  = "SPRING_PROFILES_ACTIVE"
-    value = var.spring_profile
-  }]
+  container_definitions = jsonencode([{
+    name  = "vectrolla"
+    image = "575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo:${var.image_tag}"
 
-  secrets = [
-    { name = "SPRING_DATASOURCE_URL", valueFrom = "/vectrolla/${var.environment}/db/url" },
-    { name = "SPRING_DATASOURCE_USERNAME", valueFrom = "/vectrolla/${var.environment}/db/username" },
-    { name = "SPRING_DATASOURCE_PASSWORD", valueFrom = "/vectrolla/${var.environment}/db/password" },
-    { name = "JWT_SECRET", valueFrom = "/vectrolla/${var.environment}/jwt/secret" },
-    { name = "FRONTEND", valueFrom = "/vectrolla/${var.environment}/frontend/url" }
-  ]
+    portMappings = [{
+      containerPort = 8080
+    }]
 
-  logConfiguration = {
-    logDriver = "awslogs"
-    options = {
-      "awslogs-group"         = "/ecs/vectrolla-${var.environment}"
-      "awslogs-region"        = "us-east-1"
-      "awslogs-stream-prefix" = "ecs"
+    environment = [{
+      name  = "SPRING_PROFILES_ACTIVE"
+      value = var.spring_profile
+    }]
+
+    secrets = [
+      { name = "SPRING_DATASOURCE_URL", valueFrom = "/vectrolla/${var.environment}/db/url" },
+      { name = "SPRING_DATASOURCE_USERNAME", valueFrom = "/vectrolla/${var.environment}/db/username" },
+      { name = "SPRING_DATASOURCE_PASSWORD", valueFrom = "/vectrolla/${var.environment}/db/password" },
+      { name = "JWT_SECRET", valueFrom = "/vectrolla/${var.environment}/jwt/secret" },
+      { name = "FRONTEND", valueFrom = "/vectrolla/${var.environment}/frontend/url" }
+    ]
+
+    logConfiguration = {
+      logDriver = "awslogs"
+      options = {
+        "awslogs-group"         = "/ecs/vectrolla-${var.environment}"
+        "awslogs-region"        = "us-east-1"
+        "awslogs-stream-prefix" = "ecs"
+      }
     }
-  }
-}])
+  }])
+}
 
 ############################
 # SECURITY GROUPS
