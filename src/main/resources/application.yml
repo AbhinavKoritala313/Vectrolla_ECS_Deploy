@@ -1,6 +1,9 @@
+
 spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:dev}
+
+frontend: ${FRONTEND}
 
 management:
   endpoints:

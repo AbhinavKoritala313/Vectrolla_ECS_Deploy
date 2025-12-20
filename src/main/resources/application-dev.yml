@@ -1,5 +1,5 @@
 server:
-  port: 8081
+  port: 8080
   shutdown: graceful
 
 
@@ -8,7 +8,7 @@ jwt:
 # 32+ character Base64-encoded key
   secret: ThisIsAReallyStrongSecretKeyForJwtHmacSHA256INLOCAL
 
-frontend: http://localhost:5173
+frontend: ${FRONTEND:https://master.d3engxfnjmzufu.amplifyapp.com}
 
 
 spring:
