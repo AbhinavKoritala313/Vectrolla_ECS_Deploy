@@ -177,28 +177,20 @@ resource "aws_lb_listener" "http" {
 # ECS SERVICE
 ############################
 
-resource "aws_ecs_service" "update" {
-  name            = data.aws_ecs_service.this.service_name
-  cluster         = data.aws_ecs_cluster.this.id
-  task_definition = aws_ecs_task_definition.this.arn
-  desired_count   = data.aws_ecs_service.this.desired_count
-  launch_type     = "FARGATE"
-  force_new_deployment = true
-
-  network_configuration {
-    subnets          = var.public_subnets
-    security_groups  = [aws_security_group.ecs_sg.id]
-    assign_public_ip = true
+resource "null_resource" "deploy" {
+  # triggers a redeploy whenever the task definition changes
+  triggers = {
+    task_definition = aws_ecs_task_definition.this.arn
   }
 
-
-  load_balancer {
-    target_group_arn = aws_lb_target_group.ecs_tg.arn
-    container_name   = "vectrolla"
-    container_port   = 8080
-  }
-
-  lifecycle {
-    ignore_changes = all
+  provisioner "local-exec" {
+    command = <<EOT
+aws ecs update-service \
+  --cluster ${data.aws_ecs_cluster.this.cluster_name} \
+  --service ${data.aws_ecs_service.this.service_name} \
+  --task-definition ${aws_ecs_task_definition.this.arn} \
+  --force-new-deployment
+EOT
   }
 }
+
