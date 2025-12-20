@@ -82,6 +82,13 @@ resource "aws_ecs_task_definition" "this" {
       { name = "JWT_SECRET", valueFrom = "/vectrolla/${var.environment}/jwt/secret" },
       { name = "FRONTEND", valueFrom = "/vectrolla/${var.environment}/frontend/url" }
     ]
+      logConfiguration = {
+        logDriver = "awslogs"
+        options = {
+          "awslogs-group"         = "/ecs/vectrolla-${var.environment}"
+          "awslogs-region"        = "us-east-1"
+          "awslogs-stream-prefix" = "ecs"
+        }
   }])
 }
 
