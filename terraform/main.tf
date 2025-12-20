@@ -186,10 +186,11 @@ resource "aws_ecs_service" "update" {
   force_new_deployment = true
 
   network_configuration {
-    subnets          = var.private_subnets
+    subnets          = var.public_subnets
     security_groups  = [aws_security_group.ecs_sg.id]
-    assign_public_ip = false
+    assign_public_ip = true
   }
+
 
   load_balancer {
     target_group_arn = aws_lb_target_group.ecs_tg.arn

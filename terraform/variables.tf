@@ -23,7 +23,4 @@ variable "public_subnets" {
   type        = list(string)
 }
 
-variable "private_subnets" {
-  description = "List of private subnet IDs for ECS tasks"
-  type        = list(string)
-}
+
