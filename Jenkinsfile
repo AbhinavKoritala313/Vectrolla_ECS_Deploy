@@ -46,7 +46,8 @@ pipeline {
 
         stage('Checkout') {
             steps {
-                git branch: "${BRANCH}", url: 'https://github.com/AbhinavKoritala3131/my-repo'
+                git branch: "${BRANCH}", url: 'https://github.com/AbhinavKoritala313/Vectrolla_ECS_Deploy',
+                credentialsId: 'git-PAT'
             }
         }
 

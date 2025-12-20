@@ -79,7 +79,8 @@ resource "aws_ecs_task_definition" "this" {
             { name = "SPRING_DATASOURCE_URL", valueFrom = "/vectrolla/${var.environment}/db/url" },
             { name = "SPRING_DATASOURCE_USERNAME", valueFrom = "/vectrolla/${var.environment}/db/username" },
             { name = "SPRING_DATASOURCE_PASSWORD", valueFrom = "/vectrolla/${var.environment}/db/password" },
-            { name = "JWT_SECRET", valueFrom = "/vectrolla/${var.environment}/jwt/secret" }
+            { name = "JWT_SECRET", valueFrom = "/vectrolla/${var.environment}/jwt/secret" },
+            { name = "FRONTEND", valueFrom = "/vectrolla/${var.environment}/frontend/url" }
           ]
   }])
 }

@@ -9,3 +9,6 @@ variable "image_tag" {
 variable "spring_profile" {
   description = "Spring profile to activate"
 }
+variable "frontend_url" {
+  description = "Frontend URL (CORS)"
+}
