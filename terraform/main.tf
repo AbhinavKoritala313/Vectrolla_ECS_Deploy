@@ -184,13 +184,8 @@ resource "null_resource" "deploy" {
   }
 
   provisioner "local-exec" {
-    command = <<EOT
-aws ecs update-service \
-  --cluster ${data.aws_ecs_cluster.this.cluster_name} \
-  --service ${data.aws_ecs_service.this.service_name} \
-  --task-definition ${aws_ecs_task_definition.this.arn} \
-  --force-new-deployment
-EOT
+    command =  "aws ecs update-service --cluster ${data.aws_ecs_cluster.this.cluster_name} --service ${data.aws_ecs_service.this.service_name} --task-definition ${aws_ecs_task_definition.this.arn} --force-new-deployment"
+
   }
 }
 
