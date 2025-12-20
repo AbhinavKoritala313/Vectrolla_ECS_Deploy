@@ -17,7 +17,8 @@ pipeline {
         IS_PROD = "${env.BRANCH_NAME == 'main'}"
         ENV     = "${env.BRANCH_NAME == 'main' ? 'prod' : 'dev'}"
 
-        CLUSTER_NAME = "vectrolla-${ENV}-cluster"   // dynamically pick dev/prod cluster
+        CLUSTER_NAME = "vectrolla-${ENV}-cluster"
+   // dynamically pick dev/prod cluster
         ECR_REPO = '575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo'
     }
 
@@ -128,8 +129,8 @@ pipeline {
             steps {
                 withAWS(credentials: 'aws-eb-creds', region: "${AWS_REGION}") {
                     bat """
-                    aws ecs describe-clusters --clusters ${ENV}-cluster
-                    aws ecs describe-services --cluster ${ENV}-cluster --services ${APP_NAME}
+                    aws ecs describe-clusters --clusters %CLUSTER_NAME%
+                    aws ecs describe-services --cluster %CLUSTER_NAME% --services %APP_NAME%
                     """
                 }
             }
