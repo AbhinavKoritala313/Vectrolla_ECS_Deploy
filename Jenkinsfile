@@ -86,7 +86,7 @@ pipeline {
                     withSonarQubeEnv('VectrollaSonar') {
                         bat """
                         mvn sonar:sonar ^
-                          -Dsonar.projectKey=springboot-api ^
+                          -Dsonar.projectKey=svectrolla-ecs-analysis ^
                           -Dsonar.login=%SONAR_TOKEN%
                         """
                     }
