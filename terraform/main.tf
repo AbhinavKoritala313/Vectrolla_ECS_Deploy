@@ -93,7 +93,9 @@ resource "aws_security_group" "alb_sg" {
   name        = "alb-sg-${var.environment}"
   vpc_id      = var.vpc_id
   description = "Allow HTTP inbound"
+
   revoke_rules_on_delete = false
+
   ingress {
     from_port   = 80
     to_port     = 80
@@ -107,7 +109,12 @@ resource "aws_security_group" "alb_sg" {
     protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
+
+  lifecycle {
+    prevent_destroy = true
+  }
 }
+
 
 resource "aws_security_group" "ecs_sg" {
   name        = "ecs-sg-${var.environment}"
@@ -147,7 +154,13 @@ resource "aws_lb_target_group" "ecs_tg" {
   protocol    = "HTTP"
   vpc_id      = var.vpc_id
   target_type = "ip"
+
+  lifecycle {
+    prevent_destroy = true
+    ignore_changes  = all
+  }
 }
+
 
 resource "aws_lb_listener" "http" {
   load_balancer_arn = aws_lb.this.arn
