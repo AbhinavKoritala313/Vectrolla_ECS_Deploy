@@ -1,5 +1,8 @@
 server:
   port: 8081
+  shutdown: graceful
+
+
 
 jwt:
 # 32+ character Base64-encoded key
@@ -16,6 +19,9 @@ spring:
     properties:
       hibernate:
         dialect: org.hibernate.dialect.PostgreSQLDialect
+
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
 
   datasource:
     url: jdbc:postgresql://localhost:5432/AbhiDB

@@ -1,5 +1,5 @@
 server:
-  port: ${PORT}
+  port: 8080
 
 jwt:
 # 32+ character Base64-encoded key

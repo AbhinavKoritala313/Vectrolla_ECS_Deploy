@@ -1,95 +1,187 @@
 pipeline {
     agent any
 
-    environment {
-        AWS_REGION = 'us-east-1'
-        APPLICATION_NAME = 'springboot-api'
-        ENVIRONMENT_NAME = 'Springboot-api-env'
-        S3_BUCKET = 'elasticbeanstalk-us-east-1-575030572075'
+    parameters {
+        booleanParam(
+            name: 'QA_FLAG',
+            defaultValue: false,
+            description: 'Run QA stages after DEV deployment'
+        )
     }
 
+    environment {
+        AWS_REGION = 'us-east-1'
+        APP_NAME   = 'springboot-api'
+
+        BRANCH  = "${env.BRANCH_NAME}"
+        IS_PROD = "${env.BRANCH_NAME == 'main'}"
+        ENV     = "${env.BRANCH_NAME == 'main' ? 'prod' : 'dev'}"
+
+        ECR_REPO = '575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo'
+    }
+
+
     stages {
-        stage('Checkout') {
+
+        /* ================= ANALYTICS ================= */
+
+        stage('Start Analytics Tracker') {
             steps {
-                echo "Cloning Git repo..."
-                git branch: 'master', url: 'https://github.com/AbhinavKoritala3131/Portal-Prod'
+                echo "Build started | branch=${BRANCH} | env=${ENV} | qa=${params.QA_FLAG}"
             }
         }
 
-        stage('Build') {
+        /* ================= PRECHECK ================= */
+
+        stage('Pre-check Validation') {
             steps {
-                echo "Building Spring Boot app with Maven..."
+                echo "Validating Jenkins access to GitHub, Artifactory, AWS"
+                bat 'where mvn'
+                bat 'where docker'
+                bat 'where terraform'
+            }
+        }
+
+        /* ================= CHECKOUT ================= */
+
+        stage('Checkout') {
+            steps {
+                git branch: "${BRANCH}", url: 'https://github.com/AbhinavKoritala3131/my-repo'
+            }
+        }
+
+        /* ================= BUILD ================= */
+
+        stage('Build & Unit Tests') {
+            steps {
                 bat 'mvn clean verify -DskipITs=true'
             }
         }
 
- stage('SonarQube Analysis') {
+        /* ================= ARTIFACT VERSION ================= */
+
+        stage('Extract Version') {
             steps {
-                echo "Running SonarQube analysis..."
+                script {
+                    def output = bat(
+                        script: 'mvn help:evaluate -Dexpression=project.version -q -DforceStdout',
+                        returnStdout: true
+                    ).trim().split('\r?\n')
+
+                    env.APP_VERSION = output[-1]
+                    env.IMAGE_TAG = "${ENV}-${env.APP_VERSION}-${BUILD_NUMBER}"
+
+                    echo "Version=${env.APP_VERSION}"
+                    echo "ImageTag=${env.IMAGE_TAG}"
+                }
+            }
+        }
+
+        /* ================= SONAR ================= */
+
+        stage('SonarQube Analysis') {
+            steps {
                 withCredentials([string(credentialsId: 'sonarqube-token', variable: 'SONAR_TOKEN')]) {
                     withSonarQubeEnv('VectrollaSonar') {
-                        // Use Windows environment variable syntax %SONAR_TOKEN%
-                        bat 'mvn sonar:sonar -Dsonar.projectKey=Vectrolla-sonar-project -Dsonar.login=%SONAR_TOKEN%'
+                        bat """
+                        mvn sonar:sonar ^
+                          -Dsonar.projectKey=springboot-api ^
+                          -Dsonar.login=%SONAR_TOKEN%
+                        """
                     }
                 }
             }
         }
 
-        stage('Extract Version') {
-            steps {
-                echo "Extracting version from pom.xml..."
-                script {
-                    // Properly extract version on Windows (last line only)
-                    def output = bat(
-                        script: 'mvn help:evaluate -Dexpression=project.version -q -DforceStdout',
-                        returnStdout: true
-                    ).trim().split('\r?\n')
-                    def appVersion = output[-1]  // last line is actual version
-                    def ebVersionLabel = "${appVersion}-build-${BUILD_NUMBER}"
-                    env.APP_VERSION = appVersion
-                    env.EB_VERSION_LABEL = ebVersionLabel
-                    echo "App version: ${env.APP_VERSION}"
-                    echo "EB version label: ${env.EB_VERSION_LABEL}"
-                }
-            }
-        }
+        /* ================= DOCKER ================= */
 
-        stage('Bundle Artifact') {
+        stage('Docker Build & Push') {
             steps {
-                echo "Preparing deployment bundle..."
-                bat '''
-                    if not exist deploy mkdir deploy
-                    copy target\\*.jar deploy\\
-                    powershell -Command "Compress-Archive -Path deploy\\* -DestinationPath app.zip -Force"
-                '''
-            }
-        }
-
-        stage('Deploy to Elastic Beanstalk') {
-            steps {
-                echo "Deploying to Elastic Beanstalk..."
                 withAWS(credentials: 'aws-eb-creds', region: "${AWS_REGION}") {
                     bat """
-                        aws s3 cp app.zip s3://${S3_BUCKET}/app-${EB_VERSION_LABEL}.zip
-                        aws elasticbeanstalk create-application-version ^
-                            --application-name ${APPLICATION_NAME} ^
-                            --version-label ${EB_VERSION_LABEL} ^
-                            --source-bundle S3Bucket=${S3_BUCKET},S3Key=app-${EB_VERSION_LABEL}.zip
-                        aws elasticbeanstalk update-environment ^
-                            --environment-name ${ENVIRONMENT_NAME} ^
-                            --version-label ${EB_VERSION_LABEL}
+                    aws ecr get-login-password --region %AWS_REGION% ^
+                      | docker login --username AWS --password-stdin %ECR_REPO%
+
+                    docker build -t %ECR_REPO%:%IMAGE_TAG% .
+                    docker push %ECR_REPO%:%IMAGE_TAG%
                     """
                 }
+            }
+        }
+
+        /* ================= IAM CHECK ================= */
+
+        stage('IAM Role Validation') {
+            steps {
+                withAWS(credentials: 'aws-eb-creds', region: "${AWS_REGION}") {
+                    bat 'aws iam get-role --role-name ecsTaskExecutionRole'
+                }
+            }
+        }
+
+        /* ================= PREDEPLOY ================= */
+
+        stage('Pre-deploy Checks') {
+            steps {
+                withAWS(credentials: 'aws-eb-creds', region: "${AWS_REGION}") {
+                    bat """
+                    aws ecs describe-clusters --clusters ${ENV}-cluster
+                    aws ecs describe-services --cluster ${ENV}-cluster --services ${APP_NAME}
+                    """
+                }
+            }
+        }
+
+        /* ================= DEPLOY LOCK ================= */
+
+        stage('Deployment Lock') {
+            steps {
+                lock(resource: "ecs-${ENV}") {
+                    echo "Lock acquired for ${ENV}"
+                }
+            }
+        }
+
+        /* ================= DEPLOY ================= */
+
+        stage('Deploy to ECS') {
+            steps {
+                withAWS(credentials: 'aws-eb-creds', region: "${AWS_REGION}") {
+                    dir('terraform') {
+                        bat """
+                        terraform init
+                        terraform apply -auto-approve ^
+                          -var-file=${ENV}.tfvars ^
+                          -var="image_tag=${IMAGE_TAG}"
+                          -var="spring_profile=${ENV}"
+                        """
+                    }
+                }
+            }
+        }
+
+
+        /* ================= QA EXTENSION ================= */
+
+        stage('QA – Tests') {
+            when {
+                allOf {
+                    expression { !IS_PROD }
+                    expression { params.QA_FLAG }
+                }
+            }
+            steps {
+                bat 'mvn verify -Pqa'
             }
         }
     }
 
     post {
         success {
-            echo "✅ Deployment successful! Version: ${env.EB_VERSION_LABEL}"
+            echo "✅ SUCCESS | env=${ENV} | image=${IMAGE_TAG}"
         }
         failure {
-            echo "❌ Deployment failed ! Please try again"
+            echo "❌ FAILED | env=${ENV}"
         }
     }
 }

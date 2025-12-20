@@ -1,8 +1,17 @@
 spring:
   profiles:
-    active: ${ACTIVE_PROFILE:dev}
+    active: ${SPRING_PROFILES_ACTIVE:dev}
 
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
 
+  endpoint:
+    health:
+      probe:
+        enabled: true
 
 
 
