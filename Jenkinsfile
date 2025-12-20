@@ -11,14 +11,16 @@ pipeline {
 
     environment {
         AWS_REGION = 'us-east-1'
-        APP_NAME   = 'springboot-api'
+        APP_NAME   = 'vectrolla-service'
 
         BRANCH  = "${env.BRANCH_NAME}"
         IS_PROD = "${env.BRANCH_NAME == 'main'}"
         ENV     = "${env.BRANCH_NAME == 'main' ? 'prod' : 'dev'}"
 
+        CLUSTER_NAME = "vectrolla-${ENV}-cluster"   // dynamically pick dev/prod cluster
         ECR_REPO = '575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo'
     }
+
 
 
     stages {
@@ -153,13 +155,14 @@ pipeline {
                         terraform init
                         terraform apply -auto-approve ^
                           -var-file=${ENV}.tfvars ^
-                          -var="image_tag=${IMAGE_TAG}"
+                          -var="image_tag=${IMAGE_TAG}" ^
                           -var="spring_profile=${ENV}"
                         """
                     }
                 }
             }
         }
+
 
 
         /* ================= QA EXTENSION ================= */
