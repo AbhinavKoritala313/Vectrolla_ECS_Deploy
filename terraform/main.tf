@@ -73,11 +73,7 @@ resource "aws_ecs_task_definition" "this" {
     environment = [{
       name  = "SPRING_PROFILES_ACTIVE"
       value = var.spring_profile
-    },
-{
-    name  = "FRONTEND"
-    value = var.frontend_url
-  }]
+    }]
 
     secrets = [
       { name = "SPRING_DATASOURCE_URL", valueFrom = "/vectrolla/${var.environment}/db/url" },
@@ -97,7 +93,7 @@ resource "aws_security_group" "alb_sg" {
   name        = "alb-sg-${var.environment}"
   vpc_id      = var.vpc_id
   description = "Allow HTTP inbound"
-
+  revoke_rules_on_delete = false
   ingress {
     from_port   = 80
     to_port     = 80
@@ -117,7 +113,7 @@ resource "aws_security_group" "ecs_sg" {
   name        = "ecs-sg-${var.environment}"
   vpc_id      = var.vpc_id
   description = "Allow traffic from ALB"
-
+  revoke_rules_on_delete = false
   ingress {
     from_port       = 8080
     to_port         = 8080
@@ -189,10 +185,6 @@ resource "aws_ecs_service" "update" {
   }
 
   lifecycle {
-    ignore_changes = [
-      desired_count,
-      network_configuration,
-      load_balancer
-    ]
+    ignore_changes = all
   }
 }
