@@ -2,27 +2,25 @@ provider "aws" {
   region = "us-east-1"
 }
 
+############################
+# ACM CERTIFICATE
+############################
 data "aws_acm_certificate" "api_cert" {
   domain      = "ecs-api.vectrolla.abrdns.com"
   statuses    = ["ISSUED"]
   most_recent = true
 }
 
-
 ############################
 # EXISTING INFRA
 ############################
-
 data "aws_ecs_cluster" "this" {
   cluster_name = "vectrolla-${var.environment}-cluster"
 }
 
-
-
 ############################
 # IAM (TASK ROLE)
 ############################
-
 resource "aws_iam_role" "ecs_task_role" {
   name = "vectrolla-task-role"
 
@@ -129,17 +127,17 @@ resource "aws_security_group" "alb_sg" {
   }
 
   lifecycle {
-    prevent_destroy = false
+    prevent_destroy = true  # safer for ALB SG
   }
 }
-
-
 
 resource "aws_security_group" "ecs_sg" {
   name        = "ecs-sg-${var.environment}"
   vpc_id      = var.vpc_id
   description = "Allow traffic from ALB"
+
   revoke_rules_on_delete = false
+
   ingress {
     from_port       = 8080
     to_port         = 8080
@@ -158,7 +156,6 @@ resource "aws_security_group" "ecs_sg" {
 ############################
 # ALB + TARGET GROUP
 ############################
-
 resource "aws_lb" "this" {
   name               = "vectrolla-alb-${var.environment}"
   internal           = false
@@ -183,19 +180,18 @@ resource "aws_lb_target_group" "ecs_tg" {
     healthy_threshold   = 2
     unhealthy_threshold = 2
   }
+
   lifecycle {
     prevent_destroy = false
   }
 }
-
 
 resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
   port              = 443
   protocol          = "HTTPS"
   ssl_policy        = "ELBSecurityPolicy-2016-08"
-
-  certificate_arn = data.aws_acm_certificate.api_cert.arn
+  certificate_arn   = data.aws_acm_certificate.api_cert.arn
 
   default_action {
     type             = "forward"
@@ -219,12 +215,9 @@ resource "aws_lb_listener" "http" {
   }
 }
 
-
-
 ############################
 # ECS SERVICE
 ############################
-
 resource "aws_ecs_service" "vectrolla" {
   name            = "vectrolla-service"
   cluster         = data.aws_ecs_cluster.this.id
@@ -233,8 +226,8 @@ resource "aws_ecs_service" "vectrolla" {
   launch_type     = "FARGATE"
 
   network_configuration {
-    subnets         = var.public_subnets
-    security_groups = [aws_security_group.ecs_sg.id]
+    subnets          = var.public_subnets
+    security_groups  = [aws_security_group.ecs_sg.id]
     assign_public_ip = true
   }
 
@@ -245,11 +238,6 @@ resource "aws_ecs_service" "vectrolla" {
   }
 
   depends_on = [
-      aws_lb_listener.https
+    aws_lb_listener.https
   ]
 }
-
-
-
-
-
