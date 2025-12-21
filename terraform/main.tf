@@ -130,7 +130,7 @@ resource "aws_security_group" "alb_sg" {
   }
 
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 }
 
@@ -185,7 +185,7 @@ resource "aws_lb_target_group" "ecs_tg" {
     unhealthy_threshold = 2
   }
   lifecycle {
-    prevent_destroy = true
+    prevent_destroy = false
   }
 }
 
