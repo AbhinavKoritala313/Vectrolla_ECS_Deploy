@@ -62,7 +62,9 @@ resource "aws_ecs_task_definition" "this" {
 
   execution_role_arn = "arn:aws:iam::575030572075:role/ecsTaskExecutionRole"
   task_role_arn      = aws_iam_role.ecs_task_role.arn
-
+  lifecycle {
+      create_before_destroy = true
+    }
   container_definitions = jsonencode([{
     name  = "vectrolla"
     image = "575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo:${var.image_tag}"
@@ -100,10 +102,16 @@ resource "aws_ecs_task_definition" "this" {
 ############################
 resource "aws_security_group" "alb_sg" {
   name        = "alb-sg-${var.environment}"
+  description = "ALB security group"
   vpc_id      = var.vpc_id
-  description = "Allow HTTP inbound"
 
-  revoke_rules_on_delete = false
+  tags = {
+    Name        = "alb-sg-${var.environment}"
+    Component   = "alb"
+    Environment = var.environment
+    ManagedBy   = "terraform"
+    Purpose     = "Public ALB HTTPS ingress"
+  }
 
   ingress {
     from_port   = 80
@@ -127,9 +135,10 @@ resource "aws_security_group" "alb_sg" {
   }
 
   lifecycle {
-    prevent_destroy = true  # safer for ALB SG
+    prevent_destroy = true
   }
 }
+
 
 resource "aws_security_group" "ecs_sg" {
   name        = "ecs-sg-${var.environment}"
@@ -190,7 +199,6 @@ resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
   port              = 443
   protocol          = "HTTPS"
-  ssl_policy        = "ELBSecurityPolicy-2016-08"
   certificate_arn   = data.aws_acm_certificate.api_cert.arn
 
   default_action {
