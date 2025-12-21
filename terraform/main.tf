@@ -105,12 +105,12 @@ resource "aws_security_group" "alb_sg" {
   description = "ALB security group"
   vpc_id      = var.vpc_id
 
-  tags = {
-    Name        = "alb-sg-${var.environment}"
-    Component   = "alb"
-    Environment = var.environment
-    ManagedBy   = "terraform"
-    Purpose     = "Public ALB HTTPS ingress"
+  lifecycle {
+    prevent_destroy = true
+    ignore_changes = [
+      description,
+      tags
+    ]
   }
 
   ingress {
@@ -134,10 +134,15 @@ resource "aws_security_group" "alb_sg" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  lifecycle {
-    prevent_destroy = true
+  tags = {
+    Name        = "alb-sg-${var.environment}"
+    Component   = "alb"
+    Environment = var.environment
+    ManagedBy   = "terraform"
+    Purpose     = "Public ALB HTTPS ingress"
   }
 }
+
 
 
 resource "aws_security_group" "ecs_sg" {
