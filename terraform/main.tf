@@ -101,7 +101,7 @@ resource "aws_ecs_task_definition" "this" {
 resource "aws_security_group" "alb_sg" {
   name        = "alb-sg-${var.environment}"
   vpc_id      = var.vpc_id
-  description = "Allow HTTP/HTTPS inbound"
+  description = "Allow HTTP inbound"
 
   revoke_rules_on_delete = false
 
