@@ -9,13 +9,14 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
+      base-path: /actuator
 
   endpoint:
     health:
       probe:
         enabled: true
-
+      show-details: never
 
 
 

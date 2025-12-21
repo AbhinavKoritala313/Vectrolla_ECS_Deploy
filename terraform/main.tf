@@ -2,6 +2,13 @@ provider "aws" {
   region = "us-east-1"
 }
 
+data "aws_acm_certificate" "api_cert" {
+  domain      = "ecs-api.vectrolla.abrdns.com"
+  statuses    = ["ISSUED"]
+  most_recent = true
+}
+
+
 ############################
 # EXISTING INFRA
 ############################
@@ -10,10 +17,7 @@ data "aws_ecs_cluster" "this" {
   cluster_name = "vectrolla-${var.environment}-cluster"
 }
 
-data "aws_ecs_service" "this" {
-  cluster_arn  = data.aws_ecs_cluster.this.arn
-  service_name = "vectrolla-service"
-}
+
 
 ############################
 # IAM (TASK ROLE)
@@ -100,13 +104,20 @@ resource "aws_ecs_task_definition" "this" {
 resource "aws_security_group" "alb_sg" {
   name        = "alb-sg-${var.environment}"
   vpc_id      = var.vpc_id
-  description = "Allow HTTP inbound"
+  description = "Allow HTTP/HTTPS inbound"
 
   revoke_rules_on_delete = false
 
   ingress {
     from_port   = 80
     to_port     = 80
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  ingress {
+    from_port   = 443
+    to_port     = 443
     protocol    = "tcp"
     cidr_blocks = ["0.0.0.0/0"]
   }
@@ -122,6 +133,7 @@ resource "aws_security_group" "alb_sg" {
     prevent_destroy = true
   }
 }
+
 
 
 resource "aws_security_group" "ecs_sg" {
@@ -162,18 +174,29 @@ resource "aws_lb_target_group" "ecs_tg" {
   protocol    = "HTTP"
   vpc_id      = var.vpc_id
   target_type = "ip"
+  deregistration_delay = 30
 
+  health_check {
+    path                = "/actuator/health"
+    matcher             = "200"
+    interval            = 30
+    timeout             = 5
+    healthy_threshold   = 2
+    unhealthy_threshold = 2
+  }
   lifecycle {
     prevent_destroy = true
-    ignore_changes  = all
   }
 }
 
 
-resource "aws_lb_listener" "http" {
+resource "aws_lb_listener" "https" {
   load_balancer_arn = aws_lb.this.arn
-  port              = 80
-  protocol          = "HTTP"
+  port              = 443
+  protocol          = "HTTPS"
+  ssl_policy        = "ELBSecurityPolicy-2016-08"
+
+  certificate_arn = data.aws_acm_certificate.api_cert.arn
 
   default_action {
     type             = "forward"
@@ -181,19 +204,50 @@ resource "aws_lb_listener" "http" {
   }
 }
 
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.this.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type = "redirect"
+
+    redirect {
+      port        = "443"
+      protocol    = "HTTPS"
+      status_code = "HTTP_301"
+    }
+  }
+}
+
+
+
 ############################
 # ECS SERVICE
 ############################
 
-resource "null_resource" "deploy" {
-  # triggers a redeploy whenever the task definition changes
-  triggers = {
-    task_definition = aws_ecs_task_definition.this.arn
+resource "aws_ecs_service" "vectrolla" {
+  name            = "vectrolla-service"
+  cluster         = data.aws_ecs_cluster.this.id
+  task_definition = aws_ecs_task_definition.this.arn
+  desired_count   = 1
+  launch_type     = "FARGATE"
+
+  network_configuration {
+    subnets         = var.public_subnets
+    security_groups = [aws_security_group.ecs_sg.id]
+    assign_public_ip = true
   }
 
-  provisioner "local-exec" {
-    command =  "aws ecs update-service --cluster ${data.aws_ecs_cluster.this.cluster_name} --service ${data.aws_ecs_service.this.service_name} --task-definition ${aws_ecs_task_definition.this.arn} --force-new-deployment"
-
+  load_balancer {
+    target_group_arn = aws_lb_target_group.ecs_tg.arn
+    container_name   = "vectrolla"
+    container_port   = 8080
   }
+
+  depends_on = [
+      aws_lb_listener.https
+  ]
 }
+
 
