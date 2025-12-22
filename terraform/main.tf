@@ -243,7 +243,7 @@ resource "aws_ecs_service" "vectrolla" {
     container_port   = 8080
   }
   capacity_provider_strategy {
-      capacity_provider = "FARGATE_SPOT"
+      capacity_provider = "FARGATE"
       weight            = 1
     }
 
