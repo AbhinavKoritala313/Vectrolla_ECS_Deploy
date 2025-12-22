@@ -43,7 +43,7 @@ resource "aws_iam_role_policy" "ssm_read" {
       Effect   = "Allow"
       Action   = [
         "ssm:GetParameter",
-        "ssm:GetParameters",
+        "ssm:GetParameters"
       ]
       Resource = "arn:aws:ssm:*:*:parameter/vectrolla/${var.environment}/*"
     }]
@@ -62,9 +62,11 @@ resource "aws_ecs_task_definition" "this" {
 
   execution_role_arn = "arn:aws:iam::575030572075:role/ecsTaskExecutionRole"
   task_role_arn      = aws_iam_role.ecs_task_role.arn
+
   lifecycle {
-      create_before_destroy = true
-    }
+    create_before_destroy = true
+  }
+
   container_definitions = jsonencode([{
     name  = "vectrolla"
     image = "575030572075.dkr.ecr.us-east-1.amazonaws.com/vectrolla-repo:${var.image_tag}"
@@ -107,10 +109,7 @@ resource "aws_security_group" "alb_sg" {
 
   lifecycle {
     prevent_destroy = true
-    ignore_changes = [
-      description,
-      tags
-    ]
+    ignore_changes  = [description, tags]
   }
 
   ingress {
@@ -142,8 +141,6 @@ resource "aws_security_group" "alb_sg" {
     Purpose     = "Public ALB HTTPS ingress"
   }
 }
-
-
 
 resource "aws_security_group" "ecs_sg" {
   name        = "ecs-sg-${var.environment}"
@@ -193,10 +190,6 @@ resource "aws_lb_target_group" "ecs_tg" {
     timeout             = 5
     healthy_threshold   = 2
     unhealthy_threshold = 2
-  }
-
-  lifecycle {
-    prevent_destroy = false
   }
 }
 
@@ -250,7 +243,5 @@ resource "aws_ecs_service" "vectrolla" {
     container_port   = 8080
   }
 
-  depends_on = [
-    aws_lb_listener.https
-  ]
+  depends_on = [aws_lb_listener.https]
 }
