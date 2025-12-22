@@ -242,6 +242,15 @@ resource "aws_ecs_service" "vectrolla" {
     container_name   = "vectrolla"
     container_port   = 8080
   }
+  capacity_provider_strategy {
+      capacity_provider = "FARGATE_SPOT"
+      weight            = 1
+    }
 
+  force_new_deployment = true   # <<<< Add this line
+
+  tags = {
+      Environment = var.environment
+    }
   depends_on = [aws_lb_listener.https]
 }
