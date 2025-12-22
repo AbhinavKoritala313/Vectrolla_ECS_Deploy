@@ -242,10 +242,7 @@ resource "aws_ecs_service" "vectrolla" {
     container_name   = "vectrolla"
     container_port   = 8080
   }
-  capacity_provider_strategy {
-      capacity_provider = "FARGATE"
-      weight            = 1
-    }
+
 
   force_new_deployment = true   # <<<< Add this line
 
